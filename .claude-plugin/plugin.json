@@ -1,0 +1,14 @@
+{
+  "name": "estimar-horas",
+  "displayName": "Estimar horas",
+  "version": "1.0.0",
+  "description": "Quebra uma demanda em tarefas e estima o esforço em horas de cada uma, com três pontos (PERT), contingência e prazo em dias úteis.",
+  "author": {
+    "name": "Rodrigo Brito"
+  },
+  "homepage": "https://github.com/britors/estimar-horas",
+  "repository": "https://github.com/britors/estimar-horas",
+  "license": "GPL-3.0-only",
+  "keywords": ["horas", "esforço", "estimativa", "pert", "planejamento"],
+  "icon": "./.claude-plugin/icon.png"
+}

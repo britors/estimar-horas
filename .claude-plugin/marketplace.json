@@ -1,0 +1,16 @@
+{
+  "name": "estimar-horas",
+  "owner": {
+    "name": "Rodrigo Brito"
+  },
+  "metadata": {
+    "description": "Plugin que estima o esforço em horas de uma demanda no Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "estimar-horas",
+      "source": "./",
+      "description": "Quebra uma demanda em tarefas e estima o esforço em horas de cada uma, com três pontos (PERT), contingência e prazo em dias úteis."
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+name: Validar
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Manifesto do plugin
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          claude plugin validate .
+      - name: Scripts Python compilam
+        run: python3 -m py_compile skills/estimar-horas/scripts/*.py
+      - name: Estimativa PERT com contingência e prazo
+        run: |
+          export HOME=$(mktemp -d)
+          S=skills/estimar-horas/scripts
+          python3 $S/estimar.py --tarefa "Endpoint|2|4|12" --tarefa "Tela|1|2|3" --contingencia 20 --md /tmp/e.md
+          grep -q '| 1 | Endpoint | 2,0 | 4,0 | 12,0 | 5,0 |' /tmp/e.md
+          grep -q 'P80 8,4 h · P90 9,2 h' /tmp/e.md
+          grep -q 'contingência de 20% sobre o esperado: \*\*8,4 h\*\*' /tmp/e.md
+          grep -q '\*\*1,4 dias úteis\*\* (≈ 2) a 6,0 h' /tmp/e.md
+          python3 $S/estimar.py --tarefa "Rápida|3" --contingencia 0 --json | grep -q '"final": 3.0'
+          python3 $S/estimar.py --tarefa "Grande|8|12|20" | grep -q 'passa do teto'
+          if python3 $S/estimar.py --tarefa "x|5|3|8" 2>/dev/null; then exit 1; fi
+      - name: Configuração altera a estimativa
+        run: |
+          export HOME=$(mktemp -d)
+          S=skills/estimar-horas/scripts
+          python3 $S/config.py | grep -q 'nada gravado'
+          python3 $S/config.py definir perfil senior contingencia 0 horas_dia 8 | grep -q 'perfil: senior'
+          python3 $S/estimar.py --tarefa "a|10" | grep -q 'contingência de 0% sobre o esperado: \*\*8,0 h\*\*'
+          python3 $S/estimar.py --tarefa "a|10" | grep -q '\*\*1,0 dias úteis\*\*'
+          if python3 $S/config.py definir percentil p99 2>/dev/null; then exit 1; fi
+          python3 $S/config.py definir fator 1,2 tarefas_padrao "testes, deploy" | grep -q "tarefas_padrao: testes, deploy"
+          python3 $S/config.py definir fator nenhum | grep -q "fator: do perfil"
+          python3 $S/config.py resetar | grep -q 'perfil: pleno'
+      - name: Registrar horas reais e calibrar
+        run: |
+          export HOME=$(mktemp -d)
+          S=skills/estimar-horas/scripts
+          python3 $S/registrar.py | grep -q 'Nenhuma estimativa'
+          python3 $S/estimar.py --salvar --tarefa "Endpoint|2|4|12|back" --tarefa "Tela|1|2|3|front" | grep -q 'salva como nº 1'
+          python3 $S/estimar.py --salvar --tarefa "Corrigir|1|2|3|bug" --tarefa "Teste|1|1|1|back" --tarefa "Deploy|1" | grep -q 'salva como nº 2'
+          python3 $S/registrar.py 1 1 6 2 3 | grep -q 'Todas as tarefas'
+          python3 $S/calibrar.py | grep -q 'poucas tarefas'
+          python3 $S/registrar.py 2 1 3 2 1,5 3 1
+          python3 $S/registrar.py 2 | grep -q '| 2 | Teste | back | 1,0 | 1,5 |'
+          python3 $S/calibrar.py | grep -q '| back | 2 | 6,0 | 7,5 | 1,25× |'
+          python3 $S/calibrar.py --aplicar | grep -q 'Fator sugerido: \*\*1,32×\*\*'
+          python3 $S/config.py | grep -q 'fator: 1,32'
+          if python3 $S/registrar.py 1 7 1 2>/dev/null; then exit 1; fi
